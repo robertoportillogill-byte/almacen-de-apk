@@ -39,8 +39,8 @@ android {
         applicationId = "app.presupuesto"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.4.0"
+        versionCode = 8
+        versionName = "1.4.1"
         buildConfigField("String", "CLAVE_ACTIVACION", "\"$claveActivacion\"")
         buildConfigField("String", "PROPIETARIOS", "\"$propietarios\"")
     }
@@ -76,6 +76,20 @@ android {
         buildConfig = true
     }
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                // Las capturas del tutorial arrancan un Android simulado (descarga ~300 MB): fuera de las pruebas normales.
+                if (!project.hasProperty("capturas")) it.exclude("**/TutorialCapturas*")
+                // Capturas de pantalla para el vídeo tutorial: solo con ./gradlew testDebugUnitTest -Pcapturas
+                it.systemProperty("capturas", if (project.hasProperty("capturas")) "true" else "false")
+                it.systemProperty("roborazzi.test.record", "true")
+                it.systemProperty("capturas.dir", rootProject.file("tutorial/capturas").absolutePath)
+            }
+        }
+    }
 }
 
 dependencies {
@@ -93,4 +107,10 @@ dependencies {
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
 
     testImplementation("junit:junit:4.13.2")
+    // Solo para generar las capturas del tutorial (no van en el APK).
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.43.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.43.0")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

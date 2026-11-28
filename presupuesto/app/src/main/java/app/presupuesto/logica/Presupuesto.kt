@@ -97,6 +97,15 @@ object Presupuesto {
         return Datos(cuentas, movs)
     }
 
+    /**
+     * Orden de los meses en la lista: primero el mes actual, luego los próximos (del más cercano al más lejano)
+     * y al final los anteriores (del más reciente al más antiguo).
+     */
+    fun ordenMeses(meses: Collection<YearMonth>, actual: YearMonth): List<YearMonth> =
+        meses.filter { it == actual } +
+            meses.filter { it > actual }.sorted() +
+            meses.filter { it < actual }.sortedDescending()
+
     fun saldoInicial(cuentas: List<Cuenta>): Long = cuentas.sumOf { it.saldoInicialCent }
 
     /** Ordena cronológicamente (a igualdad de fecha, respeta el orden de alta) y calcula el saldo corrido. */

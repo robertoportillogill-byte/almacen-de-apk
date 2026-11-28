@@ -271,10 +271,11 @@ private fun ListaMovimientos(
     val porTipo = remember(datos) {
         Presupuesto.totalesPorTipo(Presupuesto.saldosCuentas(datos.cuentas, datos.movimientos, hoy))
     }
+    val mesActual = YearMonth.from(hoy)
     val porMes = remember(datos) {
-        Presupuesto.conSaldo(datos.movimientos, Presupuesto.saldoInicial(datos.cuentas))
+        val grupos = Presupuesto.conSaldo(datos.movimientos, Presupuesto.saldoInicial(datos.cuentas))
             .groupBy { YearMonth.from(it.mov.fechaLocal) }
-            .toSortedMap(compareByDescending { it })
+        Presupuesto.ordenMeses(grupos.keys, mesActual).map { it to grupos.getValue(it) }
     }
     val nombreCuenta = remember(datos) { datos.cuentas.associate { it.id to it.nombre } }
     val origenTraspaso = remember(datos) {
@@ -302,7 +303,17 @@ private fun ListaMovimientos(
             item { Vacio() }
         }
 
+        var seccionFutura = false
+        var seccionPasada = false
         porMes.forEach { (mes, filasMes) ->
+            if (mes > mesActual && !seccionFutura) {
+                seccionFutura = true
+                item(key = "sec-futuro") { Seccion("Próximos meses · programado") }
+            }
+            if (mes < mesActual && !seccionPasada) {
+                seccionPasada = true
+                item(key = "sec-pasado") { Seccion("Meses anteriores") }
+            }
             item(key = "mes-$mes") { CabeceraMes(mes, filasMes.map { it.mov }) }
             items(
                 filasMes.reversed().filterNot { it.mov.esTraspaso && it.mov.tipo == Tipo.EGRESO },
@@ -365,6 +376,17 @@ private fun Estadistica(
         Text(titulo, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.92f))
         Text(valor, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White)
     }
+}
+
+@Composable
+private fun Seccion(titulo: String) {
+    Text(
+        titulo.uppercase(),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 18.dp, start = 4.dp)
+    )
 }
 
 @Composable

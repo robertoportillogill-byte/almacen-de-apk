@@ -307,4 +307,14 @@ class LogicaPresupuestoTest {
         assertEquals(d, Almacen(f).cargar())
         f.delete()
     }
+
+    @Test
+    fun meses_empiezan_por_el_actual_luego_proximos_y_despues_anteriores() {
+        val m = java.time.YearMonth.of(2026, 11)
+        val todos = listOf(m.minusMonths(2), m.plusMonths(3), m, m.minusMonths(1), m.plusMonths(1))
+        assertEquals(
+            listOf(m, m.plusMonths(1), m.plusMonths(3), m.minusMonths(1), m.minusMonths(2)),
+            Presupuesto.ordenMeses(todos, m)
+        )
+    }
 }

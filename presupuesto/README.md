@@ -40,6 +40,18 @@ App Android para llevar los ingresos y gastos del mes, con saldo corrido.
 - `propietarios.txt` lista los códigos de los móviles del propietario. No es secreto: solo da permisos en ese teléfono concreto, y sirve para no perder el permiso si se reinstala la app.
 - Límite: la clave va dentro del APK. Frena a quien copia la app sin conocimientos técnicos; quien sepa descompilar un APK podría saltárselo.
 
+## Vídeo tutorial
+
+Se genera con la interfaz real de la app (Robolectric + Roborazzi, sin emulador) y datos de ejemplo:
+
+```bash
+./gradlew testDebugUnitTest -Pcapturas --tests '*TutorialCapturas*'
+```
+
+```bash
+python3 tutorial/hacer_video.py PRESUPUESTO_tutorial.mp4
+```
+
 ## Compilar
 
 Requiere JDK 17 y el SDK de Android (plataforma 35).

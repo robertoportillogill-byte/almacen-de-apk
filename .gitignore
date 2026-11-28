@@ -19,3 +19,7 @@ keystore.properties
 
 # Clave de los códigos de activación de PRESUPUESTO: nunca al repositorio (es público)
 activacion.properties
+
+# Tutorial de PRESUPUESTO: capturas y vídeos generados
+presupuesto/tutorial/capturas/
+*.mp4
