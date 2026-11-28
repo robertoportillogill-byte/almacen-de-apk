@@ -1,0 +1,25 @@
+rules_version = '2';
+// Reglas de seguridad de PRESUPUESTO web. Se pegan en Firebase: Firestore → Reglas.
+// Cambia TU_CORREO@gmail.com por el correo de Google del propietario (en minúsculas).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function conectado() { return request.auth != null && request.auth.token.email_verified == true; }
+    function correo() { return request.auth.token.email.lower(); }
+    function esDueno() { return conectado() && correo() == 'TU_CORREO@gmail.com'; }
+    function permitido() {
+      return conectado() && (esDueno() || exists(/databases/$(database)/documents/permitidos/$(correo())));
+    }
+
+    // Lista de correos autorizados: solo el propietario la ve entera y la cambia.
+    // Cada persona puede comprobar únicamente si su propio correo está.
+    match /permitidos/{email} {
+      allow get: if conectado() && (esDueno() || correo() == email);
+      allow list, create, update, delete: if esDueno();
+    }
+
+    // Datos de cada persona: solo ella, y solo si está autorizada.
+    match /usuarios/{uid} {
+      allow read, write: if permitido() && request.auth.uid == uid;
+    }
+  }
+}

@@ -23,3 +23,6 @@ activacion.properties
 # Tutorial de PRESUPUESTO: capturas y vídeos generados
 presupuesto/tutorial/capturas/
 *.mp4
+
+# Dependencias de las pruebas de la web
+node_modules/
