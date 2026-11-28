@@ -6,8 +6,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.presupuesto.logica.Almacen
 import app.presupuesto.logica.AnalizadorTexto
+import app.presupuesto.logica.EnlaceDrive
 import app.presupuesto.logica.Importacion
 import app.presupuesto.logica.ResultadoImportacion
+import app.presupuesto.logica.ResultadoSync
+import app.presupuesto.logica.Sincronizacion
 import app.presupuesto.logica.Presupuesto
 import app.presupuesto.logica.formatearImporte
 import app.presupuesto.logica.parseImporte
@@ -80,6 +83,18 @@ class PresupuestoViewModel(app: Application) : AndroidViewModel(app) {
     private val _importacion = MutableStateFlow<Datos?>(null)
     val importacion: StateFlow<Datos?> = _importacion.asStateFlow()
 
+    // Sincronización con Drive: enlace y fecha de la última sincronización se guardan en el móvil.
+    private val prefsSync = app.getSharedPreferences("sincronizacion", android.content.Context.MODE_PRIVATE)
+
+    private val _enlaceSync = MutableStateFlow(prefsSync.getString(CLAVE_ENLACE, "").orEmpty())
+    val enlaceSync: StateFlow<String> = _enlaceSync.asStateFlow()
+
+    private val _sincronizando = MutableStateFlow(false)
+    val sincronizando: StateFlow<Boolean> = _sincronizando.asStateFlow()
+
+    private val _ultimaSync = MutableStateFlow(prefsSync.getLong(CLAVE_ULTIMA, 0L).takeIf { it > 0 })
+    val ultimaSync: StateFlow<Long?> = _ultimaSync.asStateFlow()
+
     private val _mensaje = MutableStateFlow<String?>(null)
     val mensaje: StateFlow<String?> = _mensaje.asStateFlow()
 
@@ -96,6 +111,7 @@ class PresupuestoViewModel(app: Application) : AndroidViewModel(app) {
             _datos.value = listos
             _cargado.value = true
             if (listos != cargados) persistir()
+            if (_enlaceSync.value.isNotBlank()) sincronizar(automatica = true)
         }
     }
 
@@ -391,15 +407,102 @@ class PresupuestoViewModel(app: Application) : AndroidViewModel(app) {
     fun confirmarImportacion() {
         val nuevos = _importacion.value ?: return
         _importacion.value = null
+        reemplazarDatos(nuevos)
+        _mensaje.value = "Datos importados: " + resumenDatos(nuevos)
+    }
+
+    private fun reemplazarDatos(nuevos: Datos) {
         _edicion.value = null
         _edicionCuenta.value = null
         _edicionTraspaso.value = null
         ultimaCuenta = null
         _datos.value = nuevos
         persistir()
-        val movs = nuevos.movimientos.count { !it.esTraspaso } + nuevos.movimientos.count { it.esTraspaso } / 2
-        _mensaje.value = "Datos importados: ${Importacion.contar(nuevos.cuentas.size, "cuenta", "cuentas")} y " +
+    }
+
+    private fun resumenDatos(d: Datos): String {
+        val movs = d.movimientos.count { !it.esTraspaso } + d.movimientos.count { it.esTraspaso } / 2
+        return Importacion.contar(d.cuentas.size, "cuenta", "cuentas") + " y " +
             Importacion.contar(movs, "movimiento", "movimientos")
+    }
+
+    // ---------- Sincronizar con Drive ----------
+
+    /** Guarda el enlace pegado. Vacío = sin sincronización automática. Solo se guarda si es un enlace de Drive. */
+    fun cambiarEnlaceSync(texto: String) {
+        _enlaceSync.value = texto
+        val t = texto.trim()
+        when {
+            t.isEmpty() -> prefsSync.edit().remove(CLAVE_ENLACE).apply()
+            EnlaceDrive.id(t) != null -> prefsSync.edit().putString(CLAVE_ENLACE, t).apply()
+        }
+    }
+
+    /**
+     * Descarga el JSON del enlace de Drive y lo combina con los datos del móvil por id (ver [Sincronizacion]).
+     * Al abrir la app ([automatica]) un fallo de conexión no se avisa: simplemente no cambia nada.
+     */
+    fun sincronizar(automatica: Boolean = false) {
+        if (_sincronizando.value) return
+        val id = EnlaceDrive.id(_enlaceSync.value)
+        if (id == null) {
+            if (!automatica) _mensaje.value = "El enlace de Drive no es válido"
+            return
+        }
+        _sincronizando.value = true
+        viewModelScope.launch {
+            val resultado = withContext(Dispatchers.IO) { runCatching { descargar(EnlaceDrive.descargaDirecta(id)) } }
+            _sincronizando.value = false
+            resultado
+                .onSuccess { aplicarSincronizacion(it) }
+                .onFailure { e ->
+                    when {
+                        e is ErrorDrive -> _mensaje.value = "No se ha podido sincronizar: Drive no encuentra el archivo o no " +
+                            "está compartido como «Cualquier persona con el enlace». No se ha cambiado nada."
+                        !automatica -> _mensaje.value = "No se ha podido sincronizar: sin conexión o Drive no responde. " +
+                            "No se ha cambiado nada."
+                    }
+                }
+        }
+    }
+
+    /** Combina el JSON descargado con los datos del móvil y lo guarda (separado de la descarga para poder probarlo). */
+    fun aplicarSincronizacion(texto: String) {
+        if (texto.trimStart().startsWith("<")) {
+            _mensaje.value = "No se ha podido sincronizar: Drive no ha entregado el archivo. Compártelo como " +
+                "«Cualquier persona con el enlace». No se ha cambiado nada."
+            return
+        }
+        when (val r = Sincronizacion.combinar(_datos.value, texto)) {
+            is ResultadoSync.Invalido ->
+                _mensaje.value = "No se ha podido sincronizar: ${r.motivo}. No se ha cambiado nada."
+            is ResultadoSync.Valido -> {
+                if (r.datos != _datos.value) reemplazarDatos(r.datos)
+                val ahora = System.currentTimeMillis()
+                prefsSync.edit().putLong(CLAVE_ULTIMA, ahora).apply()
+                _ultimaSync.value = ahora
+                _mensaje.value = "Sincronizado: " + Importacion.contar(r.nuevos, "nuevo", "nuevos") + ", " +
+                    Importacion.contar(r.actualizados, "actualizado", "actualizados") +
+                    (if (r.borrados > 0) ", " + Importacion.contar(r.borrados, "borrado", "borrados") else "")
+            }
+        }
+    }
+
+    private class ErrorDrive(codigo: Int) : java.io.IOException("Drive respondió $codigo")
+
+    private fun descargar(url: String): String {
+        val conexion = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        try {
+            conexion.connectTimeout = 15_000
+            conexion.readTimeout = 20_000
+            conexion.instanceFollowRedirects = true
+            val codigo = conexion.responseCode
+            if (codigo == 403 || codigo == 404) throw ErrorDrive(codigo)
+            if (codigo !in 200..299) throw java.io.IOException("Drive respondió $codigo")
+            return conexion.inputStream.use { leerConLimite(it) }
+        } finally {
+            conexion.disconnect()
+        }
     }
 
     fun cancelarImportacion() {
@@ -446,5 +549,10 @@ class PresupuestoViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             synchronized(cerrojo) { almacen.guardar(_datos.value) }
         }
+    }
+
+    private companion object {
+        const val CLAVE_ENLACE = "enlace"
+        const val CLAVE_ULTIMA = "ultima"
     }
 }

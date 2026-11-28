@@ -63,7 +63,12 @@ fun PantallaCuentas(
     propietario: DatosPropietario? = null,
     onExportar: (android.net.Uri) -> Unit = {},
     onImportar: (android.net.Uri) -> Unit = {},
-    onSinSelector: () -> Unit = {}
+    onSinSelector: () -> Unit = {},
+    enlaceSync: String = "",
+    onEnlaceSync: (String) -> Unit = {},
+    sincronizando: Boolean = false,
+    ultimaSync: Long? = null,
+    onSincronizar: () -> Unit = {}
 ) {
     val hoy = remember { LocalDate.now() }
     val saldos = remember(datos) { Presupuesto.saldosCuentas(datos.cuentas, datos.movimientos, hoy) }
@@ -127,7 +132,9 @@ fun PantallaCuentas(
             items(deTipo, key = { it.cuenta.id }) { s -> FilaCuenta(s) { onEditar(s.cuenta) } }
         }
 
-        item(key = "copia") { TarjetaCopia(onExportar, onImportar, onSinSelector) }
+        item(key = "copia") {
+            TarjetaCopia(onExportar, onImportar, onSinSelector, enlaceSync, onEnlaceSync, sincronizando, ultimaSync, onSincronizar)
+        }
 
         propietario?.let { p -> item(key = "propietario") { TarjetaPropietario(p) } }
     }

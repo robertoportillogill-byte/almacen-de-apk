@@ -29,46 +29,46 @@ object Importacion {
         } catch (e: IllegalArgumentException) {
             return ResultadoImportacion.Invalido("no tiene el formato de PRESUPUESTO (${resumir(e.message)})")
         }
+        comprobar(datos)?.let { return ResultadoImportacion.Invalido(it) }
+        return ResultadoImportacion.Valido(datos)
+    }
 
-        if (datos.cuentas.isEmpty()) return ResultadoImportacion.Invalido("no tiene ninguna cuenta")
+    /** Reglas que deben cumplir unos datos completos. Devuelve el motivo del primer fallo, o null si todo está bien. */
+    fun comprobar(datos: Datos): String? {
+        if (datos.cuentas.isEmpty()) return "no tiene ninguna cuenta"
         val idsCuentas = mutableSetOf<String>()
         for (c in datos.cuentas) {
-            if (c.id.isBlank()) return ResultadoImportacion.Invalido("hay una cuenta sin id")
-            if (!idsCuentas.add(c.id)) return ResultadoImportacion.Invalido("hay dos cuentas con el mismo id «${c.id}»")
-            if (c.nombre.isBlank()) return ResultadoImportacion.Invalido("la cuenta «${c.id}» no tiene nombre")
+            if (c.id.isBlank()) return "hay una cuenta sin id"
+            if (!idsCuentas.add(c.id)) return "hay dos cuentas con el mismo id «${c.id}»"
+            if (c.nombre.isBlank()) return "la cuenta «${c.id}» no tiene nombre"
         }
 
         val idsMovs = mutableSetOf<String>()
         datos.movimientos.forEachIndexed { i, m ->
             val quien = "el movimiento ${i + 1} («${m.concepto.take(30)}»)"
-            if (m.id.isBlank()) return ResultadoImportacion.Invalido("$quien no tiene id")
-            if (!idsMovs.add(m.id)) return ResultadoImportacion.Invalido("$quien repite el id «${m.id}»")
+            if (m.id.isBlank()) return "$quien no tiene id"
+            if (!idsMovs.add(m.id)) return "$quien repite el id «${m.id}»"
             if (!reFecha.matches(m.fecha) || runCatching { LocalDate.parse(m.fecha) }.isFailure) {
-                return ResultadoImportacion.Invalido("$quien tiene una fecha no válida: «${m.fecha}» (debe ser AAAA-MM-DD)")
+                return "$quien tiene una fecha no válida: «${m.fecha}» (debe ser AAAA-MM-DD)"
             }
-            if (m.importeCent <= 0) {
-                return ResultadoImportacion.Invalido("$quien tiene un importe que no es positivo: ${m.importeCent}")
-            }
-            val cuenta = m.cuentaId ?: return ResultadoImportacion.Invalido("$quien no indica la cuenta (cuentaId)")
-            if (cuenta !in idsCuentas) return ResultadoImportacion.Invalido("$quien usa la cuenta «$cuenta», que no existe")
-            if (m.total < 1 || m.indice !in 1..m.total) {
-                return ResultadoImportacion.Invalido("$quien tiene una cuota o mes imposible: ${m.indice} de ${m.total}")
-            }
+            if (m.importeCent <= 0) return "$quien tiene un importe que no es positivo: ${m.importeCent}"
+            val cuenta = m.cuentaId ?: return "$quien no indica la cuenta (cuentaId)"
+            if (cuenta !in idsCuentas) return "$quien usa la cuenta «$cuenta», que no existe"
+            if (m.total < 1 || m.indice !in 1..m.total) return "$quien tiene una cuota o mes imposible: ${m.indice} de ${m.total}"
         }
 
         // Cada traspaso son exactamente dos filas: una que sale y otra que entra.
         datos.movimientos.filter { it.traspaso != null }.groupBy { it.traspaso }.forEach { (id, filas) ->
             val bien = filas.size == 2 &&
                 filas.count { it.tipo == Tipo.EGRESO } == 1 && filas.count { it.tipo == Tipo.INGRESO } == 1
-            if (!bien) return ResultadoImportacion.Invalido("el traspaso «$id» está incompleto (necesita una salida y una entrada)")
+            if (!bien) return "el traspaso «$id» está incompleto (necesita una salida y una entrada)"
         }
-
-        return ResultadoImportacion.Valido(datos)
+        return null
     }
 
     /** «1 cuenta», «3 cuentas». */
     fun contar(n: Int, uno: String, varios: String): String = "$n ${if (n == 1) uno else varios}"
 
-    private fun resumir(mensaje: String?): String =
+    internal fun resumir(mensaje: String?): String =
         mensaje?.lineSequence()?.firstOrNull()?.take(140) ?: "error de lectura"
 }

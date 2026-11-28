@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Para «Sincronizar con Drive»: descargar el archivo de copia. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Para poder dictar por voz desde la app. -->
     <queries>
         <intent>

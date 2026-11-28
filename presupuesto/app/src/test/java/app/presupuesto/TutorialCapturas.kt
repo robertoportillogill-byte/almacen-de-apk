@@ -341,4 +341,53 @@ class TutorialCapturas {
         texto("Movimientos").performClick()
         captura("23_importado", texto("Nómina importada"))
     }
+
+    @Test
+    fun e16_sincronizar_con_drive() {
+        val vm = abrirApp()
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = app.getSharedPreferences("sincronizacion", android.content.Context.MODE_PRIVATE)
+        texto("Cuentas").performClick()
+        irA(hasText("Sincronizar con Drive"))
+        campo("Enlace de sincronización").performTextInput("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view?usp=sharing")
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(
+            "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view?usp=sharing", prefs.getString("enlace", null)
+        )
+
+        // Respuesta HTML (archivo no compartido) y JSON malo: nada cambia.
+        val antes = vm.datos.value
+        compose.runOnIdle { vm.aplicarSincronizacion("<!DOCTYPE html><html>Iniciar sesión</html>") }
+        compose.runOnIdle { vm.aplicarSincronizacion("""{"movimientos":[{"id":"x","fecha":"2026-02-30","concepto":"x","importeCent":1,"tipo":"EGRESO","cuentaId":"banco"}]}""") }
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(antes, vm.datos.value)
+        org.junit.Assert.assertNull(vm.ultimaSync.value)
+
+        // Archivo válido: añade uno, actualiza otro, borra otro y no toca lo que solo está en el móvil.
+        val cafe = antes.movimientos.first { it.concepto == "Café" }
+        val luz = antes.movimientos.first { it.concepto == "Luz" }
+        val drive = """{"movimientos":[
+            {"id":"nuevo-1","fecha":"${hoy}","concepto":"Desde Drive","importeCent":2500,"tipo":"EGRESO","cuentaId":"banco"},
+            {"id":"${luz.id}","fecha":"${luz.fecha}","concepto":"Luz (corregida)","importeCent":7000,"tipo":"EGRESO","cuentaId":"banco"},
+            {"id":"${cafe.id}","borrado":true}
+        ]}"""
+        compose.runOnIdle { vm.aplicarSincronizacion(drive) }
+        compose.waitForIdle()
+        val d = vm.datos.value
+        org.junit.Assert.assertEquals("Sincronizado: 1 nuevo, 1 actualizado, 1 borrado", vm.mensaje.value)
+        org.junit.Assert.assertEquals(antes.movimientos.size, d.movimientos.size)          // +1 -1
+        org.junit.Assert.assertTrue(d.movimientos.any { it.concepto == "Desde Drive" })
+        org.junit.Assert.assertEquals(7000L, d.movimientos.first { it.id == luz.id }.importeCent)
+        org.junit.Assert.assertTrue(d.movimientos.none { it.id == cafe.id })
+        org.junit.Assert.assertTrue(d.movimientos.any { it.concepto == "Gasolina" })      // solo en el móvil: sigue
+        org.junit.Assert.assertNull(vm.importacion.value)                                  // sin diálogo
+        org.junit.Assert.assertTrue(prefs.getLong("ultima", 0L) > 0)
+
+        // Repetir la misma sincronización no cambia nada.
+        compose.runOnIdle { vm.aplicarSincronizacion(drive) }
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals("Sincronizado: 0 nuevos, 0 actualizados", vm.mensaje.value)
+        irA(hasText("Sincronizar con Drive"))
+        captura("24_sincronizar", campo("Enlace de sincronización"), texto("Última sincronización", parcial = true))
+    }
 }

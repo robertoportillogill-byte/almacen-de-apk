@@ -104,6 +104,9 @@ fun PantallaPrincipal(vm: PresupuestoViewModel, propietario: DatosPropietario? =
     val edicionCuenta by vm.edicionCuenta.collectAsStateWithLifecycle()
     val edicionTraspaso by vm.edicionTraspaso.collectAsStateWithLifecycle()
     val importacion by vm.importacion.collectAsStateWithLifecycle()
+    val enlaceSync by vm.enlaceSync.collectAsStateWithLifecycle()
+    val sincronizando by vm.sincronizando.collectAsStateWithLifecycle()
+    val ultimaSync by vm.ultimaSync.collectAsStateWithLifecycle()
     val mensaje by vm.mensaje.collectAsStateWithLifecycle()
     val leyendo by vm.leyendo.collectAsStateWithLifecycle()
 
@@ -210,7 +213,9 @@ fun PantallaPrincipal(vm: PresupuestoViewModel, propietario: DatosPropietario? =
             Pestana.CUENTAS -> PantallaCuentas(
                 datos, relleno, onNueva = vm::nuevaCuenta, onEditar = vm::editarCuenta, propietario = propietario,
                 onExportar = vm::exportar, onImportar = vm::leerImportacion,
-                onSinSelector = { vm.avisar("Este móvil no tiene selector de archivos") }
+                onSinSelector = { vm.avisar("Este móvil no tiene selector de archivos") },
+                enlaceSync = enlaceSync, onEnlaceSync = vm::cambiarEnlaceSync,
+                sincronizando = sincronizando, ultimaSync = ultimaSync, onSincronizar = { vm.sincronizar() }
             )
             Pestana.PREVISION -> PantallaPrevision(datos, relleno, onMover = vm::moverGastos)
         }
