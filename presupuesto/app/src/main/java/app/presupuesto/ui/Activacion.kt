@@ -1,5 +1,6 @@
 package app.presupuesto.ui
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -40,9 +41,45 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 /** Lo que necesita la tarjeta «Activar otro móvil» (solo se muestra en el móvil del propietario). */
 class DatosPropietario(val codigoMovil: String, val generar: (String) -> String?)
+
+/** Mensaje que acompaña al APK al enviarlo, para que el amigo sepa qué hacer. */
+private const val INSTRUCCIONES =
+    "Te paso la app PRESUPUESTO.\n" +
+        "1. Abre el archivo y pulsa Instalar (si lo pide, permite instalar apps de esta fuente).\n" +
+        "2. Ábrela: te saldrá el «Código de este móvil» (8 caracteres).\n" +
+        "3. Mándamelo por aquí y te envío el código de activación."
+
+/**
+ * Envía el propio APK instalado (el mismo que lleva este móvil) por WhatsApp.
+ * Si WhatsApp no está instalado, abre el selector para usar otra app.
+ */
+suspend fun compartirApp(contexto: Context) {
+    val uri = withContext(Dispatchers.IO) {
+        val destino = File(contexto.cacheDir, "compartir/PRESUPUESTO.apk").apply { parentFile?.mkdirs() }
+        File(contexto.applicationInfo.sourceDir).copyTo(destino, overwrite = true)
+        FileProvider.getUriForFile(contexto, "${contexto.packageName}.fotos", destino)
+    }
+    val envio = Intent(Intent.ACTION_SEND)
+        .setType("application/vnd.android.package-archive")
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .putExtra(Intent.EXTRA_TEXT, INSTRUCCIONES)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    val paraWhatsApp = Intent(envio).setPackage("com.whatsapp")
+    try {
+        contexto.startActivity(paraWhatsApp)
+    } catch (e: ActivityNotFoundException) {
+        contexto.startActivity(Intent.createChooser(envio, "Enviar PRESUPUESTO").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }
+}
 
 fun compartirTexto(contexto: Context, texto: String) {
     val envio = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto)
@@ -126,6 +163,8 @@ fun TarjetaPropietario(p: DatosPropietario) {
     var otro by remember { mutableStateOf("") }
     var resultado by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var enviando by remember { mutableStateOf(false) }
+    val alcance = rememberCoroutineScope()
 
     Card(
         shape = FormaTarjeta,
@@ -133,7 +172,36 @@ fun TarjetaPropietario(p: DatosPropietario) {
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text("Activar otro móvil", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Pasar la app a un amigo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                "1. Envíale la app. 2. Al abrirla le saldrá el código de su móvil: que te lo mande. " +
+                    "3. Escríbelo aquí abajo y mándale el código de activación.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = {
+                    enviando = true
+                    alcance.launch {
+                        try {
+                            compartirApp(contexto)
+                        } catch (e: Exception) {
+                            error = "No se ha podido preparar la app para enviarla"
+                        } finally {
+                            enviando = false
+                        }
+                    }
+                },
+                enabled = !enviando,
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text(if (enviando) "Preparando…" else "Enviar la app por WhatsApp", fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.height(18.dp))
+            Text("Activar otro móvil", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(
                 "Solo lo ves tú. Escribe el código que le sale a la otra persona al instalar la app y envíale el código de activación.",
                 style = MaterialTheme.typography.bodySmall,

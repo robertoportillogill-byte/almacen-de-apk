@@ -39,8 +39,8 @@ android {
         applicationId = "app.presupuesto"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = 6
+        versionName = "1.3.1"
         buildConfigField("String", "CLAVE_ACTIVACION", "\"$claveActivacion\"")
         buildConfigField("String", "PROPIETARIOS", "\"$propietarios\"")
     }

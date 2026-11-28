@@ -341,12 +341,13 @@ private fun Cabecera(r: Resumen, porTipo: Map<TipoCuenta, Long>) {
         Text(mes, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
             Estadistica("Ingresos", moneda(r.ingresosMes), Modifier.weight(1f), fondo = VerdeIngresos)
-            Estadistica("Gastos", moneda(r.egresosMes), Modifier.weight(1f))
+            Estadistica("Gastos", moneda(r.egresosMes), Modifier.weight(1f), fondo = RojoGastos)
         }
     }
 }
 
 private val VerdeIngresos = Color(0xFF15803D)
+private val RojoGastos = Color(0xFFBE123C)
 
 @Composable
 private fun Estadistica(
