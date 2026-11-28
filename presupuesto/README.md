@@ -20,7 +20,9 @@ App Android para llevar los ingresos y gastos del mes, con saldo corrido.
   - Escanear un documento con la cámara (ticket o factura): la app lee la fecha, el concepto y el total.
   - Elegir una foto de la galería, con el mismo lector.
 - **Editar o borrar** un movimiento. En una serie se puede borrar solo la fila o toda la serie.
-- Los datos se guardan solo en el móvil (`presupuesto.json` en el almacenamiento privado de la app). El reconocimiento de texto funciona sin conexión.
+- Los datos se guardan solo en el móvil (`presupuesto.json` en el almacenamiento privado de la app).
+- **Enviar la app** (tarjeta del propietario): comparte el propio APK por WhatsApp con las instrucciones de activación.
+- El lector de texto es el de los servicios de Google Play: el APK pesa unos 2 MB. La primera vez el móvil descarga el modelo (hace falta internet una vez); después funciona sin conexión.
 
 ## Limitaciones conocidas
 
@@ -47,7 +49,9 @@ Requiere JDK 17 y el SDK de Android (plataforma 35).
 ```
 
 ```bash
-./gradlew assembleDebug
+./gradlew assembleRelease
 ```
+
+Sin `keystore.properties`, la versión release (optimizada con R8) se firma con la clave de depuración del equipo.
 
 Para una versión firmada, pon `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) junto a `build.gradle.kts` y ejecuta `./gradlew assembleRelease`. Ese fichero no se sube al repositorio. Usa siempre la misma clave: si cambia, Android no deja instalar la actualización encima de la anterior.

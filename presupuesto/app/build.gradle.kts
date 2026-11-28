@@ -39,8 +39,8 @@ android {
         applicationId = "app.presupuesto"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.3.1"
+        versionCode = 7
+        versionName = "1.4.0"
         buildConfigField("String", "CLAVE_ACTIVACION", "\"$claveActivacion\"")
         buildConfigField("String", "PROPIETARIOS", "\"$propietarios\"")
     }
@@ -61,7 +61,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release")
+            // Sin clave propia, se firma con la de depuración: así se instala encima de las versiones anteriores.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -88,7 +89,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Lector de texto de los servicios de Google Play: el APK pesa ~40 MB menos. El modelo se descarga una vez.
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
 
     testImplementation("junit:junit:4.13.2")
 }

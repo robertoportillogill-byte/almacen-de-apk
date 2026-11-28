@@ -26,7 +26,7 @@ jobs:
         run: ./gradlew testDebugUnitTest
 
       # Si existe el secreto KEYSTORE_BASE64 se firma con tu clave fija (las actualizaciones se instalan encima).
-      # Si no, se genera un APK firmado con la clave de depuración, instalable pero sin actualizaciones directas.
+      # Si no, se firma con la clave de depuración del ejecutor (instalable, pero no actualiza encima de otras compilaciones).
       - name: Compilar APK
         # ACTIVACION_SECRETO (64 caracteres hex) fija la clave de los códigos de activación entre compilaciones.
         # Si no existe, cada compilación lleva una clave nueva al azar.
@@ -42,8 +42,9 @@ jobs:
             ./gradlew assembleRelease
             cp app/build/outputs/apk/release/app-release.apk ../PRESUPUESTO.apk
           else
-            ./gradlew assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk ../PRESUPUESTO.apk
+            # Sin clave propia, la versión optimizada se firma con la clave de depuración.
+            ./gradlew assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk ../PRESUPUESTO.apk
           fi
 
       - uses: actions/upload-artifact@v4

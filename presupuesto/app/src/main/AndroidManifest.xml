@@ -15,6 +15,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Presupuesto">
 
+        <!-- Pide a Google Play que descargue el lector de texto al instalar la app. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

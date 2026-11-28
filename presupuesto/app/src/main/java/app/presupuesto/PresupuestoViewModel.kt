@@ -204,9 +204,14 @@ class PresupuestoViewModel(app: Application) : AndroidViewModel(app) {
 
     fun leerImagen(uri: Uri) {
         _leyendo.value = true
-        LectorDocumento.leer(getApplication(), uri) { texto ->
+        LectorDocumento.leer(getApplication(), uri) { resultado ->
             _leyendo.value = false
-            desdeDocumento(texto)
+            resultado
+                .onSuccess { desdeDocumento(it) }
+                .onFailure {
+                    _mensaje.value = "No se ha podido leer el documento. La primera vez el móvil necesita " +
+                        "internet para descargar el lector de texto; inténtalo de nuevo en un momento."
+                }
         }
     }
 
