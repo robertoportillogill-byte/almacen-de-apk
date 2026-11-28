@@ -16,3 +16,6 @@ keystore.properties
 
 # APK compilados: se publican en Releases, no en el repositorio
 *.apk
+
+# Clave de los códigos de activación de PRESUPUESTO: nunca al repositorio (es público)
+activacion.properties

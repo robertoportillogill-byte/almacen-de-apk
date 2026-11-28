@@ -59,7 +59,8 @@ fun PantallaCuentas(
     datos: Datos,
     relleno: PaddingValues,
     onNueva: (TipoCuenta) -> Unit,
-    onEditar: (Cuenta) -> Unit
+    onEditar: (Cuenta) -> Unit,
+    propietario: DatosPropietario? = null
 ) {
     val hoy = remember { LocalDate.now() }
     val saldos = remember(datos) { Presupuesto.saldosCuentas(datos.cuentas, datos.movimientos, hoy) }
@@ -122,6 +123,8 @@ fun PantallaCuentas(
             }
             items(deTipo, key = { it.cuenta.id }) { s -> FilaCuenta(s) { onEditar(s.cuenta) } }
         }
+
+        propietario?.let { p -> item(key = "propietario") { TarjetaPropietario(p) } }
     }
 }
 

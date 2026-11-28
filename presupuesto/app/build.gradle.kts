@@ -1,3 +1,4 @@
+import java.security.SecureRandom
 import java.util.Properties
 
 plugins {
@@ -13,6 +14,23 @@ val firma = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// Clave de los códigos de activación. No se sube al repositorio (es público): se lee del secreto de GitHub
+// ACTIVACION_SECRETO o de activacion.properties. Si no hay ninguna, se genera una al azar para esta compilación;
+// en ese caso los códigos solo valen para el APK que salga de ella.
+val activacion = Properties().apply {
+    val f = rootProject.file("activacion.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val claveActivacion: String = System.getenv("ACTIVACION_SECRETO")?.trim()?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) }
+    ?: activacion.getProperty("secreto")?.trim()?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) }
+    ?: ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+
+// Móviles del propietario: pueden generar códigos y no necesitan activarse. No es secreto
+// (un código de móvil solo sirve en ese teléfono).
+val propietarios: String = rootProject.file("propietarios.txt").takeIf { it.exists() }
+    ?.readLines()?.map { it.trim() }?.filter { it.isNotEmpty() && !it.startsWith("#") }?.joinToString(",")
+    .orEmpty()
+
 android {
     namespace = "app.presupuesto"
     compileSdk = 35
@@ -21,8 +39,10 @@ android {
         applicationId = "app.presupuesto"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = 5
+        versionName = "1.3.0"
+        buildConfigField("String", "CLAVE_ACTIVACION", "\"$claveActivacion\"")
+        buildConfigField("String", "PROPIETARIOS", "\"$propietarios\"")
     }
 
     signingConfigs {
@@ -50,7 +70,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
 }
 

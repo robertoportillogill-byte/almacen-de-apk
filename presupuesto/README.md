@@ -9,6 +9,7 @@ App Android para llevar los ingresos y gastos del mes, con saldo corrido.
 - **Resumen:** total general de hoy, subtotal de Caja, Banco y Tarjetas, saldo previsto (incluye lo programado) e ingresos y gastos del mes.
 - **Traspasos entre cuentas** (botón «Traspaso»): sacar del cajero, ingresar efectivo, pagar la tarjeta desde el banco… Sale de una cuenta y entra en otra; el total general no cambia y no cuenta como ingreso ni gasto del mes. Se editan y se borran como una sola operación.
 - **Previsión (pestaña «Previsión»):** con cuánto dinero contarás en una fecha, en total y por cuenta, y cuál es el punto más bajo hasta llegar a ella. Si en algún momento queda en negativo, lista los gastos pendientes hasta esa fecha para marcar cuáles mover a otra fecha; el botón «Sugerir qué mover» elige los menos gastos posibles que cubren lo que falta.
+- **Activación (una copia, un móvil):** al instalar en un móvil nuevo, la app enseña el *código de este móvil* y pide un *código de activación*. Solo se pide esa vez. El propietario genera los códigos desde su propia app (pestaña Cuentas → «Activar otro móvil»). El código va ligado al móvil: si se copia la app o se restaura una copia de seguridad en otro teléfono, se vuelve a pedir. El móvil que ya tenía datos de una versión anterior queda activado y como propietario.
 - **Repetir:**
   - *Una vez*.
   - *Mensual*: para ingresos o gastos. Se crea una fila por mes durante el número de meses que indiques (12 por defecto).
@@ -28,6 +29,14 @@ App Android para llevar los ingresos y gastos del mes, con saldo corrido.
 - Los movimientos no se sincronizan entre móviles ni se exportan todavía.
 - Los traspasos son de una sola vez: no se pueden repetir cada mes.
 - Los datos de la versión 1.0 pasan automáticamente a una caja llamada «Efectivo», que se puede renombrar.
+
+## Activación: cómo funciona por dentro
+
+- Código del móvil = 8 caracteres del SHA-256 del `ANDROID_ID`. Código de activación = 10 caracteres de HMAC-SHA256(clave, código del móvil).
+- La clave **no está en el repositorio** (es público). Se lee del secreto de GitHub `ACTIVACION_SECRETO` o de `activacion.properties` (`secreto=` + 64 caracteres hex), que está en `.gitignore`. Si no hay ninguna, cada compilación genera una al azar y los códigos solo valen para ese APK.
+- Los móviles activados no vuelven a comprobar la clave: si cambia en una versión nueva, siguen funcionando. Los códigos nuevos hay que generarlos con la app del propietario actualizada a esa misma versión.
+- `propietarios.txt` lista los códigos de los móviles del propietario. No es secreto: solo da permisos en ese teléfono concreto, y sirve para no perder el permiso si se reinstala la app.
+- Límite: la clave va dentro del APK. Frena a quien copia la app sin conocimientos técnicos; quien sepa descompilar un APK podría saltárselo.
 
 ## Compilar
 

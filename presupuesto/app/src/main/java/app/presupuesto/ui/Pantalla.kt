@@ -94,7 +94,7 @@ private enum class Pestana(val titulo: String, val icono: ImageVector) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PantallaPrincipal(vm: PresupuestoViewModel) {
+fun PantallaPrincipal(vm: PresupuestoViewModel, propietario: DatosPropietario? = null) {
     val contexto = LocalContext.current
     val datos by vm.datos.collectAsStateWithLifecycle()
     val edicion by vm.edicion.collectAsStateWithLifecycle()
@@ -203,7 +203,7 @@ fun PantallaPrincipal(vm: PresupuestoViewModel) {
     ) { relleno ->
         when (actual) {
             Pestana.MOVIMIENTOS -> ListaMovimientos(datos, leyendo, relleno) { vm.editar(it) }
-            Pestana.CUENTAS -> PantallaCuentas(datos, relleno, onNueva = vm::nuevaCuenta, onEditar = vm::editarCuenta)
+            Pestana.CUENTAS -> PantallaCuentas(datos, relleno, onNueva = vm::nuevaCuenta, onEditar = vm::editarCuenta, propietario = propietario)
             Pestana.PREVISION -> PantallaPrevision(datos, relleno, onMover = vm::moverGastos)
         }
     }
@@ -340,21 +340,28 @@ private fun Cabecera(r: Resumen, porTipo: Map<TipoCuenta, Long>) {
         Spacer(Modifier.height(14.dp))
         Text(mes, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
-            Estadistica("Ingresos", moneda(r.ingresosMes), Modifier.weight(1f))
+            Estadistica("Ingresos", moneda(r.ingresosMes), Modifier.weight(1f), fondo = VerdeIngresos)
             Estadistica("Gastos", moneda(r.egresosMes), Modifier.weight(1f))
         }
     }
 }
 
+private val VerdeIngresos = Color(0xFF15803D)
+
 @Composable
-private fun Estadistica(titulo: String, valor: String, modifier: Modifier) {
+private fun Estadistica(
+    titulo: String,
+    valor: String,
+    modifier: Modifier,
+    fondo: Color = Color.White.copy(alpha = 0.16f)
+) {
     Column(
         modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.16f))
+            .background(fondo)
             .padding(12.dp)
     ) {
-        Text(titulo, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.85f))
+        Text(titulo, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.92f))
         Text(valor, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White)
     }
 }
