@@ -6,6 +6,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.presupuesto.logica.Almacen
 import app.presupuesto.logica.AnalizadorTexto
+import app.presupuesto.logica.Importacion
+import app.presupuesto.logica.ResultadoImportacion
 import app.presupuesto.logica.Presupuesto
 import app.presupuesto.logica.formatearImporte
 import app.presupuesto.logica.parseImporte
@@ -73,6 +75,10 @@ class PresupuestoViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _edicionTraspaso = MutableStateFlow<EdicionTraspaso?>(null)
     val edicionTraspaso: StateFlow<EdicionTraspaso?> = _edicionTraspaso.asStateFlow()
+
+    /** Datos leídos de un archivo, pendientes de que el usuario confirme que quiere reemplazar los actuales. */
+    private val _importacion = MutableStateFlow<Datos?>(null)
+    val importacion: StateFlow<Datos?> = _importacion.asStateFlow()
 
     private val _mensaje = MutableStateFlow<String?>(null)
     val mensaje: StateFlow<String?> = _mensaje.asStateFlow()
@@ -338,6 +344,80 @@ class PresupuestoViewModel(app: Application) : AndroidViewModel(app) {
         persistir()
         _edicionCuenta.value = null
         return null
+    }
+
+    // ---------- Copia de seguridad ----------
+
+    /** Guarda una copia de presupuesto.json en el archivo que el usuario ha elegido. */
+    fun exportar(uri: Uri) {
+        val texto = Almacen.aTexto(_datos.value)
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val resolver = getApplication<Application>().contentResolver
+                    val salida = runCatching { resolver.openOutputStream(uri, "wt") }.getOrNull()
+                        ?: resolver.openOutputStream(uri, "w")
+                    checkNotNull(salida).use { it.write(texto.toByteArray(Charsets.UTF_8)) }
+                }.isSuccess
+            }
+            _mensaje.value = if (ok) "Copia de seguridad guardada" else "No se ha podido guardar la copia"
+        }
+    }
+
+    /** Lee el archivo elegido y, si es válido, pide confirmación. Si no, avisa y no toca nada. */
+    fun leerImportacion(uri: Uri) {
+        viewModelScope.launch {
+            val texto = withContext(Dispatchers.IO) {
+                runCatching {
+                    getApplication<Application>().contentResolver.openInputStream(uri)?.use { leerConLimite(it) }
+                }.getOrNull()
+            }
+            if (texto == null) {
+                _mensaje.value = "No se ha podido leer el archivo. No se ha cambiado nada."
+                return@launch
+            }
+            prepararImportacion(texto)
+        }
+    }
+
+    /** Valida el texto de una copia (separado de la lectura para poder probarlo). */
+    fun prepararImportacion(texto: String) {
+        when (val r = Importacion.validar(texto)) {
+            is ResultadoImportacion.Invalido -> _mensaje.value = "No se ha importado nada: ${r.motivo}."
+            is ResultadoImportacion.Valido -> _importacion.value = r.datos
+        }
+    }
+
+    fun confirmarImportacion() {
+        val nuevos = _importacion.value ?: return
+        _importacion.value = null
+        _edicion.value = null
+        _edicionCuenta.value = null
+        _edicionTraspaso.value = null
+        ultimaCuenta = null
+        _datos.value = nuevos
+        persistir()
+        val movs = nuevos.movimientos.count { !it.esTraspaso } + nuevos.movimientos.count { it.esTraspaso } / 2
+        _mensaje.value = "Datos importados: ${Importacion.contar(nuevos.cuentas.size, "cuenta", "cuentas")} y " +
+            Importacion.contar(movs, "movimiento", "movimientos")
+    }
+
+    fun cancelarImportacion() {
+        _importacion.value = null
+    }
+
+    private fun leerConLimite(entrada: java.io.InputStream, maximo: Int = 20 * 1024 * 1024): String {
+        val salida = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        var total = 0
+        while (true) {
+            val n = entrada.read(buffer)
+            if (n < 0) break
+            total += n
+            require(total <= maximo) { "archivo demasiado grande" }
+            salida.write(buffer, 0, n)
+        }
+        return salida.toString(Charsets.UTF_8.name())
     }
 
     // ---------- Avisos ----------

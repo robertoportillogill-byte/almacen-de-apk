@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,6 +70,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.presupuesto.PresupuestoViewModel
 import app.presupuesto.R
 import app.presupuesto.logica.Fila
+import app.presupuesto.logica.Importacion
 import app.presupuesto.logica.Presupuesto
 import app.presupuesto.logica.Resumen
 import app.presupuesto.model.Datos
@@ -100,6 +103,7 @@ fun PantallaPrincipal(vm: PresupuestoViewModel, propietario: DatosPropietario? =
     val edicion by vm.edicion.collectAsStateWithLifecycle()
     val edicionCuenta by vm.edicionCuenta.collectAsStateWithLifecycle()
     val edicionTraspaso by vm.edicionTraspaso.collectAsStateWithLifecycle()
+    val importacion by vm.importacion.collectAsStateWithLifecycle()
     val mensaje by vm.mensaje.collectAsStateWithLifecycle()
     val leyendo by vm.leyendo.collectAsStateWithLifecycle()
 
@@ -203,7 +207,11 @@ fun PantallaPrincipal(vm: PresupuestoViewModel, propietario: DatosPropietario? =
     ) { relleno ->
         when (actual) {
             Pestana.MOVIMIENTOS -> ListaMovimientos(datos, leyendo, relleno) { vm.editar(it) }
-            Pestana.CUENTAS -> PantallaCuentas(datos, relleno, onNueva = vm::nuevaCuenta, onEditar = vm::editarCuenta, propietario = propietario)
+            Pestana.CUENTAS -> PantallaCuentas(
+                datos, relleno, onNueva = vm::nuevaCuenta, onEditar = vm::editarCuenta, propietario = propietario,
+                onExportar = vm::exportar, onImportar = vm::leerImportacion,
+                onSinSelector = { vm.avisar("Este móvil no tiene selector de archivos") }
+            )
             Pestana.PREVISION -> PantallaPrevision(datos, relleno, onMover = vm::moverGastos)
         }
     }
@@ -241,6 +249,27 @@ fun PantallaPrincipal(vm: PresupuestoViewModel, propietario: DatosPropietario? =
                 onEliminar = { vm.eliminarTraspaso() }
             )
         }
+    }
+
+    importacion?.let { d ->
+        val movs = d.movimientos.count { !it.esTraspaso } + d.movimientos.count { it.esTraspaso } / 2
+        AlertDialog(
+            onDismissRequest = { vm.cancelarImportacion() },
+            title = { Text("¿Reemplazar todos los datos actuales?") },
+            text = {
+                Text(
+                    "El archivo tiene ${Importacion.contar(d.cuentas.size, "cuenta", "cuentas")} y " +
+                        "${Importacion.contar(movs, "movimiento", "movimientos")}. Todo lo que hay ahora en la app " +
+                        "se sustituirá por su contenido. Si quieres conservarlo, cancela y pulsa antes «Exportar»."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.confirmarImportacion() }) {
+                    Text("Reemplazar", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = { TextButton(onClick = { vm.cancelarImportacion() }) { Text("Cancelar") } }
+        )
     }
 
     edicionCuenta?.let { ec ->

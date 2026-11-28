@@ -19,6 +19,7 @@ App Android para llevar los ingresos y gastos del mes, con saldo corrido.
   - Dictar por voz («gasto 600 euros televisor en 6 cuotas», «ingreso 1.500 nómina mensual durante 3 meses», «gasto 20 luz el 3 de marzo»).
   - Escanear un documento con la cámara (ticket o factura): la app lee la fecha, el concepto y el total.
   - Elegir una foto de la galería, con el mismo lector.
+- **Copia de seguridad** (pestaña Cuentas): «Exportar» guarda una copia de `presupuesto.json` donde elijas; «Importar» lee un archivo con ese mismo formato, lo comprueba entero (fechas, importes en céntimos positivos, cuentas que existen, ids únicos, traspasos completos) y, solo si es válido y confirmas «¿Reemplazar todos los datos actuales?», sustituye los datos. Si el archivo falla, avisa del motivo y no toca nada.
 - **Editar o borrar** un movimiento. En una serie se puede borrar solo la fila o toda la serie.
 - Los datos se guardan solo en el móvil (`presupuesto.json` en el almacenamiento privado de la app).
 - **Enviar la app** (tarjeta del propietario): comparte el propio APK por WhatsApp con las instrucciones de activación.

@@ -310,4 +310,35 @@ class TutorialCapturas {
         irA(hasText("Por cuenta"))
         captura("20_por_cuenta", texto("Por cuenta"))
     }
+
+    @Test
+    fun e15_copia_de_seguridad() {
+        val vm = abrirApp()
+        val app = RuntimeEnvironment.getApplication()
+        val archivo = File(app.filesDir, "presupuesto.json")
+        texto("Cuentas").performClick()
+        irA(hasText("Copia de seguridad"))
+        captura("21_copia", texto("Exportar"), texto("Importar"))
+
+        // Archivo malo: aviso y nada cambia.
+        val antes = vm.datos.value
+        compose.runOnIdle { vm.prepararImportacion("""{"cuentas":[],"movimientos":[]}""") }
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(antes, vm.datos.value)
+        org.junit.Assert.assertNull(vm.importacion.value)
+
+        // Archivo bueno: pregunta y, al aceptar, se reemplaza y se guarda en presupuesto.json.
+        val nuevos = Datos(
+            listOf(Cuenta("b", "Banco importado", TipoCuenta.BANCO, 50000)),
+            listOf(Movimiento("m1", hoy.toString(), "Nómina importada", 120000, Tipo.INGRESO, cuentaId = "b"))
+        )
+        compose.runOnIdle { vm.prepararImportacion(Almacen.aTexto(nuevos)) }
+        captura("22_importar", texto("Reemplazar"))
+        texto("Reemplazar").performClick()
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(nuevos, vm.datos.value)
+        compose.waitUntil(5_000) { archivo.readText() == Almacen.aTexto(nuevos) }
+        texto("Movimientos").performClick()
+        captura("23_importado", texto("Nómina importada"))
+    }
 }
