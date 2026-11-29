@@ -59,3 +59,19 @@ class ActivacionTest {
         assertFalse(Activacion.esPropietario("G110-7Q66", ""))
     }
 }
+
+class PropietarioRegistradoTest {
+
+    @Test
+    fun mi_movil_esta_en_la_lista_de_propietarios_de_la_compilacion() {
+        // «K90N-DNG7» es el código que enseña la tarjeta del propietario; propietarios.txt llega a BuildConfig.
+        assertTrue(BuildConfig.PROPIETARIOS, Activacion.esPropietario("K90N-DNG7", BuildConfig.PROPIETARIOS))
+        assertTrue(Activacion.esPropietario("k90n dng7", BuildConfig.PROPIETARIOS))
+    }
+
+    @Test
+    fun otro_movil_no_es_propietario() {
+        assertFalse(Activacion.esPropietario("7K3M-Q9XA", BuildConfig.PROPIETARIOS))
+        assertFalse(Activacion.esPropietario("", BuildConfig.PROPIETARIOS))
+    }
+}

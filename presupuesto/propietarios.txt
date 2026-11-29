@@ -1,3 +1,4 @@
 # Códigos de los móviles del propietario de PRESUPUESTO, uno por línea (p. ej. G110-7Q66).
 # Estos móviles pueden generar códigos de activación y no necesitan activarse, aunque se reinstale la app.
 # No es secreto: un código de móvil solo da permisos en ese teléfono concreto.
+K90N-DNG7
