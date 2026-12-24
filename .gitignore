@@ -13,3 +13,16 @@ captures/
 *.jks
 *.keystore
 keystore.properties
+
+# APK compilados: se publican en Releases, no en el repositorio
+*.apk
+
+# Clave de los códigos de activación de PRESUPUESTO: nunca al repositorio (es público)
+activacion.properties
+
+# Tutorial de PRESUPUESTO: capturas y vídeos generados
+presupuesto/tutorial/capturas/
+*.mp4
+
+# Dependencias de las pruebas de la web
+node_modules/
